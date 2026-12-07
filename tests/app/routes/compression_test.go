@@ -67,11 +67,12 @@ func TestRoutesCompressEmbeddedIndexHTML(t *testing.T) {
 	assert.Contains(t, resp.Header.Get(fiber.HeaderContentType), "text/html")
 	assert.Contains(t, strings.ToLower(resp.Header.Get(fiber.HeaderContentEncoding)), "br")
 
-	// A real build serves the app shell, which must stay uncached so a new
-	// release is picked up on the next load. The placeholder is a 503 and
-	// carries no cache policy.
+	// A real build serves the app shell, which must never be stored: it names
+	// the asset files of the build it shipped with, so a cached copy would ask
+	// an upgraded binary for filenames that no longer exist. The placeholder is
+	// a 503 and carries no cache policy.
 	if resp.StatusCode == fiber.StatusOK {
-		assert.Equal(t, "no-cache", resp.Header.Get(fiber.HeaderCacheControl))
+		assert.Equal(t, "no-store", resp.Header.Get(fiber.HeaderCacheControl))
 	}
 }
 

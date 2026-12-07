@@ -17,7 +17,25 @@ const (
 	// assetMaxAge caches hashed build assets for a year. index.html is exempt
 	// so a new release is picked up on the next page load.
 	assetMaxAge = 31536000
+	// shellCacheControl keeps the app shell out of every cache between this
+	// binary and the browser. The shell names the hashed assets of the build it
+	// shipped with, so a cache that holds it across a release asks the upgraded
+	// binary for filenames that no longer exist: every script 404s and the
+	// console stays blank while the server itself is healthy. Revalidation is
+	// not enough, because a proxy rule or a browser's offline copy can skip it;
+	// only no-store forbids keeping the copy at all.
+	shellCacheControl = "no-store"
 )
+
+// markShellUncacheable applies the shell's cache policy.
+//
+// CDN-Cache-Control repeats the decision for an edge cache in front of this
+// process. Such a cache is the usual place a stale shell survives an upgrade,
+// and an edge rule that caches HTML is written against its own header layer.
+func markShellUncacheable(c fiber.Ctx) {
+	c.Set(fiber.HeaderCacheControl, shellCacheControl)
+	c.Set("CDN-Cache-Control", shellCacheControl)
+}
 
 // isAPIPath reports whether a request path belongs to the JSON surface.
 func isAPIPath(path string) bool {
@@ -66,7 +84,7 @@ func mountFrontend(router *fiber.App) {
 
 	serveIndex := func(c fiber.Ctx) error {
 		c.Set(fiber.HeaderContentType, fiber.MIMETextHTMLCharsetUTF8)
-		c.Set(fiber.HeaderCacheControl, "no-cache")
+		markShellUncacheable(c)
 		return c.Status(fiber.StatusOK).Send(indexHTML)
 	}
 
@@ -77,7 +95,7 @@ func mountFrontend(router *fiber.App) {
 		// the resolved file is the app shell.
 		ModifyResponse: func(c fiber.Ctx) error {
 			if strings.HasSuffix(c.Path(), "/") || c.Path() == "/index.html" {
-				c.Set(fiber.HeaderCacheControl, "no-cache")
+				markShellUncacheable(c)
 			}
 			return nil
 		},

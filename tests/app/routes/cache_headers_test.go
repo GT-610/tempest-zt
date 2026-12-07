@@ -1,10 +1,13 @@
 package routes
 
 import (
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
+	"github.com/GT-610/tempest-zt/web"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -28,16 +31,37 @@ func TestAPIResponsesAreNotCacheable(t *testing.T) {
 }
 
 // The console's hashed assets are cached for a year, so the marker must not
-// have leaked onto the whole process.
-func TestConsoleResponsesAreNotMarkedNoStore(t *testing.T) {
+// have leaked onto the whole process. The app shell is deliberately uncacheable,
+// because it names the asset files of one build, so the asset is what carries
+// this invariant.
+func TestConsoleAssetsAreNotMarkedNoStore(t *testing.T) {
+	assets, err := web.Assets()
+	require.NoError(t, err)
+
+	// A checkout without a frontend build embeds a placeholder bundle, and
+	// there is no asset to ask about.
+	if _, err := fs.Stat(assets, "assets"); err != nil {
+		t.Skip("frontend bundle is not built into this checkout")
+	}
+
+	var assetPath string
+	walkErr := fs.WalkDir(assets, "assets", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".js") {
+			return nil
+		}
+		assetPath = "/" + path
+		return fs.SkipAll
+	})
+	require.NoError(t, walkErr)
+	require.NotEmpty(t, assetPath)
+
 	app, _ := newTestApp(t, initialized(true))
 
-	// A path outside /api falls through to the embedded console, which is the
-	// only other thing this process serves.
-	req := httptest.NewRequest(http.MethodGet, "/some/client/route", nil)
+	req := httptest.NewRequest(http.MethodGet, assetPath, nil)
 	resp, err := app.Test(req)
 	require.NoError(t, err)
 	defer resp.Body.Close()
 
-	assert.NotEqual(t, "no-store", resp.Header.Get("Cache-Control"))
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	assert.Contains(t, resp.Header.Get("Cache-Control"), "max-age=")
 }
