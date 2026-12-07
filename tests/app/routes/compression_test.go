@@ -58,7 +58,8 @@ func TestRoutesCompressJSONWithBrotli(t *testing.T) {
 // The embedded app shell is served by the same middleware stack, so a page load
 // is compressed too. A checkout without a frontend build serves the placeholder
 // page instead, which is also compressed, so the only assertion that holds in
-// both states is that the HTML body is encoded.
+// both states is that the HTML body is encoded. The shell's cache policy is
+// covered by the cache-header tests.
 func TestRoutesCompressEmbeddedIndexHTML(t *testing.T) {
 	app, _ := newTestApp(t, initialized(true))
 
@@ -66,14 +67,6 @@ func TestRoutesCompressEmbeddedIndexHTML(t *testing.T) {
 
 	assert.Contains(t, resp.Header.Get(fiber.HeaderContentType), "text/html")
 	assert.Contains(t, strings.ToLower(resp.Header.Get(fiber.HeaderContentEncoding)), "br")
-
-	// A real build serves the app shell, which must never be stored: it names
-	// the asset files of the build it shipped with, so a cached copy would ask
-	// an upgraded binary for filenames that no longer exist. The placeholder is
-	// a 503 and carries no cache policy.
-	if resp.StatusCode == fiber.StatusOK {
-		assert.Equal(t, "no-store", resp.Header.Get(fiber.HeaderCacheControl))
-	}
 }
 
 // A client that cannot decode compressed bodies must still receive a readable,
