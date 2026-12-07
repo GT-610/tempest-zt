@@ -79,6 +79,20 @@ location / {
 }
 ```
 
+### Do not cache the app shell
+
+The console's `index.html` and its hashed assets ship in the same binary, and the
+shell names the asset files of the build it was compiled into. A cache that keeps
+an HTML copy across an upgrade therefore asks the new binary for filenames that no
+longer exist: the page itself loads, every script answers 404, and the console
+stays blank while the server is healthy. The shell is sent with `Cache-Control:
+no-store` and `CDN-Cache-Control: no-store` for this reason, but an edge rule
+written to cache HTML overrides the origin. Turn HTML caching off for the host
+(Cloudflare *Cache Everything*, an nginx `proxy_cache`, a panel's site
+accelerator) and purge it after an upgrade. Only `/assets/` carries hashes and is
+meant to be cached for a year. Serving the shell from a leftover copy of
+`web/dist` instead of proxying `/` to the process causes the same failure.
+
 A forgotten password is throttled per account, with a delay that doubles after a
 handful of failures, so a wrong proxy configuration cannot be used to guess
 passwords without limit. Correcting the configuration is still what makes the
