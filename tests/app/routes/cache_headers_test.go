@@ -4,6 +4,7 @@ import (
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
@@ -20,9 +21,11 @@ func embeddedBundle(t *testing.T) fs.FS {
 	assets, err := web.Assets()
 	require.NoError(t, err)
 
-	if _, err := fs.Stat(assets, "index.html"); err != nil {
+	_, err = fs.Stat(assets, "index.html")
+	if os.IsNotExist(err) && os.Getenv("REQUIRE_EMBEDDED_CONSOLE") != "1" {
 		t.Skip("frontend bundle is not built into this checkout")
 	}
+	require.NoError(t, err, "expected the built console in the Go binary")
 
 	return assets
 }

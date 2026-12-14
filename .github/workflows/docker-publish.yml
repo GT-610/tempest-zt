@@ -84,6 +84,12 @@ jobs:
           cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
           outputs: type=image,name=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true,push=true
 
+      - name: Smoke test the native image before tagging
+        timeout-minutes: 3
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: bash .github/scripts/smoke-image.sh "$REGISTRY/$IMAGE_NAME@$DIGEST"
+
       - name: Export digest
         run: |
           mkdir -p "${{ runner.temp }}/digests"
