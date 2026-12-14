@@ -65,7 +65,7 @@ Tempest-ZT 在更名前的名称是 **Tairitsu**。更名涉及镜像、二进�
 
 下方示例将控制台端口绑定到宿主机回环地址，供本机 [HTTPS 反向代理](../docs/OPERATIONS.md#reverse-proxy) 使用。若反代也运行在容器中，将两个容器加入同一私有网络，省略宿主机端口映射，转发到 `http://tempest-zt:3000`。使用 HTTPS 前请配置可信代理地址。
 
-日常管理只需以只读方式挂载控制器的数据目录，Tempest-ZT 只从其中读取 `authtoken.secret`。只读目录还能跟随控制器重写后的令牌，而单文件挂载会一直停在容器创建时看到的那个文件；令牌文件尚不存在时也不会出错。[实验性 Planet 功能](../docs/OPERATIONS.md#experimental-surface) 另需可写的密钥目录：在只读父目录之上再挂载该子目录为可写，并把 `signing_key_path` 指向它。
+日常管理只需以只读方式挂载控制器的数据目录，Tempest-ZT 只从其中读取 `authtoken.secret`。只读目录还能跟随控制器重写后的令牌，而单文件挂载会一直停在容器创建时看到的那个文件；令牌文件尚不存在时也不会出错。控制器令牌轮换后请重启 Tempest-ZT：运行中的进程持有启动时读取的令牌，重启前会一直用旧令牌发起请求。[实验性 Planet 功能](../docs/OPERATIONS.md#experimental-surface) 另需可写的密钥目录：在只读父目录之上再挂载该子目录为可写，并把 `signing_key_path` 指向它。
 
 使用 Docker 运行 Tempest-ZT：
 

@@ -67,7 +67,7 @@ Replace the example address with your own, keep any other required management so
 
 The examples below bind the console to the host loopback for a local [HTTPS reverse proxy](docs/OPERATIONS.md#reverse-proxy). If the proxy runs in a sibling container, put both on the same private network, omit the host port mapping and proxy to `http://tempest-zt:3000`. Configure the trusted proxy address before using HTTPS.
 
-For ordinary management, mount the controller's data directory read-only: Tempest-ZT only reads `authtoken.secret` from it. A read-only directory also picks up a token the controller rewrites, which a single-file mount would keep pinned to the file it saw at container creation, and it works when the file does not exist yet. [Experimental Planet generation](docs/OPERATIONS.md#experimental-surface) additionally needs a writable key directory; mount that subdirectory read-write on top of the read-only parent and keep `signing_key_path` inside it.
+For ordinary management, mount the controller's data directory read-only: Tempest-ZT only reads `authtoken.secret` from it. A read-only directory also picks up a token the controller rewrites, which a single-file mount would keep pinned to the file it saw at container creation, and it works when the file does not exist yet. After rotating the controller token, restart Tempest-ZT: the running process keeps the token it read at startup, so requests keep using the old token until it restarts. [Experimental Planet generation](docs/OPERATIONS.md#experimental-surface) additionally needs a writable key directory; mount that subdirectory read-write on top of the read-only parent and keep `signing_key_path` inside it.
 
 Run Tempest-ZT with Docker:
 
