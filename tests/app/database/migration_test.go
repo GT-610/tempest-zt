@@ -181,6 +181,71 @@ func TestInitMigratesLegacyNetworkViewers(t *testing.T) {
 	}
 }
 
+func TestViewerMigrationSurvivesDatabaseReopen(t *testing.T) {
+	cfg := appdb.Config{Type: appdb.SQLite, Path: filepath.Join(t.TempDir(), "tempest-zt.db")}
+	withDatabase := func(check func(appdb.DBInterface)) {
+		t.Helper()
+		db, err := appdb.NewDatabase(cfg)
+		require.NoError(t, err)
+		defer func() { require.NoError(t, db.Close()) }()
+		require.NoError(t, db.Init())
+		check(db)
+	}
+
+	const networkID = "8056c2e21c000001"
+	const subject = models.NetworkGrantSubjectUser
+	created := time.Date(2025, 1, 2, 3, 4, 5, 0, time.UTC)
+	withDatabase(func(db appdb.DBInterface) {
+		for _, id := range []string{"owner", "manager", "reader"} {
+			require.NoError(t, db.CreateUser(&models.User{
+				ID: id, Username: id, Role: "user", CreatedAt: created, UpdatedAt: created,
+			}))
+		}
+		require.NoError(t, db.CreateNetwork(&models.Network{
+			ID: networkID, Name: "office", OwnerID: "owner", CreatedAt: created, UpdatedAt: created,
+		}))
+		require.NoError(t, db.CreateNetworkGrant(&models.NetworkGrant{
+			NetworkID: networkID, SubjectType: subject, SubjectID: "manager", Role: "manager", GrantedBy: "owner",
+		}))
+	})
+
+	// A legacy share must not overwrite a newer grant for the same account.
+	writeLegacyNetworkViewers(t, cfg.Path,
+		[3]string{networkID, "manager", "owner"},
+		[3]string{networkID, "reader", "owner"},
+	)
+	verify := func(db appdb.DBInterface, want map[string]string) {
+		t.Helper()
+		require.False(t, hasLegacyViewerTable(t, cfg.Path))
+		owner, err := db.GetUserByID("owner")
+		require.NoError(t, err)
+		require.NotNil(t, owner)
+		assert.Equal(t, "owner", owner.Username)
+		assert.True(t, created.Equal(owner.CreatedAt))
+		network, err := db.GetNetworkByID(networkID)
+		require.NoError(t, err)
+		require.NotNil(t, network)
+		assert.Equal(t, owner.ID, network.OwnerID)
+
+		grants, err := db.GetNetworkGrants(networkID)
+		require.NoError(t, err)
+		roles := make(map[string]string)
+		for _, grant := range grants {
+			roles[grant.SubjectID] = grant.Role
+		}
+		assert.Equal(t, want, roles)
+	}
+	shared := map[string]string{"manager": "manager", "reader": "viewer"}
+	withDatabase(func(db appdb.DBInterface) { verify(db, shared) })
+	withDatabase(func(db appdb.DBInterface) {
+		verify(db, shared)
+		require.NoError(t, db.DeleteNetworkGrant(networkID, subject, "reader"))
+	})
+	withDatabase(func(db appdb.DBInterface) {
+		verify(db, map[string]string{"manager": "manager"})
+	})
+}
+
 func TestInitRemovesAnEmptyLegacyNetworkViewerTable(t *testing.T) {
 	dbPath := filepath.Join(t.TempDir(), "tempest-zt.db")
 	writeLegacyNetworkViewers(t, dbPath)
