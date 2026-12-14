@@ -80,6 +80,24 @@ describe('console upgrades', () => {
     expect(request).not.toHaveBeenCalled()
   })
 
+  test('a control outside the routed content cannot disable recovery', async () => {
+    // The drawer holds a theme switch and the dismissible notice. Toggling
+    // either must not look like an unsaved draft.
+    const request = spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response(oldShell))
+    const Failed = lazyPage(() => Promise.reject(new Error('missing module')))
+    const page = render(
+      <LanguageProvider>
+        <input aria-label="drawer control" />
+        <PageRecovery>
+          <Suspense fallback={null}><Failed /></Suspense>
+        </PageRecovery>
+      </LanguageProvider>,
+    )
+    fireEvent.change(page.getByLabelText('drawer control'), { target: { value: 'dark' } })
+    expect(await page.findByRole('button', { name: '刷新页面' })).toBeTruthy()
+    expect(request).toHaveBeenCalledTimes(1)
+  })
+
   test('loading a page successfully resets the guard without fetching HTML', async () => {
     const request = spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(new Response(newShell))
