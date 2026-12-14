@@ -54,7 +54,14 @@ chmod +x respond
 FIXTURE
 controller=$(docker run -d --network none -v "$data:/app/data:ro" "$image" \
   nc -lk -s 127.0.0.1 -p 9993 -e /app/data/respond)
-docker exec "$controller" sh -ec 'wget -q -T 2 -O - http://127.0.0.1:9993/status | grep -q online'
+docker exec "$controller" sh -ec '
+  for i in $(seq 1 20); do
+    if wget -q -T 2 -O - http://127.0.0.1:9993/status 2>/dev/null | grep -q online; then exit 0; fi
+    sleep 0.25
+  done
+  echo "Controller fixture did not start" >&2
+  exit 1
+'
 for start in configured reopened; do
   echo "Checking $start instance"
   app=$(docker run -d --network "container:$controller" -v "$data:/app/data" "$image")
