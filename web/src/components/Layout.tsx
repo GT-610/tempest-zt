@@ -1,4 +1,5 @@
 import { Outlet } from 'react-router-dom';
+import { PageRecovery } from './lazyPage';
 import { useAuth } from '../services/auth';
 import ResponsiveDrawer from './ResponsiveDrawer';
 import ImageNameNotice from './ImageNameNotice';
@@ -22,7 +23,9 @@ function Layout({ user }: LayoutProps) {
       {/* The administrator is the one who pulls the image, so the notice only
           concerns that account. */}
       {user?.role === 'admin' && <ImageNameNotice />}
-      <Outlet />
+      <PageRecovery>
+        <Outlet />
+      </PageRecovery>
     </ResponsiveDrawer>
   );
 }

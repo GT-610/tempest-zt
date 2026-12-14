@@ -89,3 +89,19 @@ jobs:
       # image embeds. Without it a release can ship the build-instructions page.
       - name: Build
         run: bun run build
+
+      # The backend job has only the placeholder. Compile these tests after
+      # Vite so go:embed sees this commit's actual HTML and hashed assets.
+      - name: Set up Go for console integration tests
+        uses: actions/setup-go@v6.5.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Test the embedded console
+        working-directory: .
+        env:
+          REQUIRE_EMBEDDED_CONSOLE: '1'
+        run: |
+          test -s web/dist/index.html
+          go test -count=1 -v ./tests/app/routes

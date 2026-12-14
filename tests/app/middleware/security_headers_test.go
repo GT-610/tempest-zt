@@ -3,6 +3,7 @@ package middleware
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/GT-610/tempest-zt/internal/app/middleware"
@@ -25,6 +26,27 @@ func TestSecurityHeaders(t *testing.T) {
 	assert.Equal(t, "DENY", resp.Header.Get("X-Frame-Options"))
 	assert.Equal(t, "strict-origin-when-cross-origin", resp.Header.Get("Referrer-Policy"))
 	assert.Equal(t, "camera=(), microphone=(), geolocation=()", resp.Header.Get("Permissions-Policy"))
-	assert.Contains(t, resp.Header.Get("Content-Security-Policy"), "frame-ancestors 'none'")
 	assert.Empty(t, resp.Header.Get("Strict-Transport-Security"))
+
+	// Directive and source order do not affect the browser's policy.
+	directives := make(map[string][]string)
+	for directive := range strings.SplitSeq(resp.Header.Get("Content-Security-Policy"), ";") {
+		fields := strings.Fields(directive)
+		if len(fields) > 0 {
+			require.NotContains(t, directives, fields[0], "duplicate CSP directive")
+			directives[fields[0]] = fields[1:]
+		}
+	}
+	for name, sources := range map[string][]string{
+		"default-src":     {"'self'"},
+		"script-src":      {"'self'"},
+		"style-src":       {"'self'", "'unsafe-inline'"},
+		"img-src":         {"'self'", "data:"},
+		"connect-src":     {"'self'"},
+		"base-uri":        {"'self'"},
+		"frame-ancestors": {"'none'"},
+		"object-src":      {"'none'"},
+	} {
+		assert.ElementsMatch(t, sources, directives[name], name)
+	}
 }
