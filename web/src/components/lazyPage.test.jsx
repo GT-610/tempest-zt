@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test'
 import { Suspense } from 'react'
+import { createPortal } from 'react-dom'
 import { fireEvent, render } from '@testing-library/react'
 import { useTestDOM } from '../test/dom'
 import { LanguageProvider } from '../i18n'
@@ -75,6 +76,27 @@ describe('console upgrades', () => {
     )
     const page = render(view())
     fireEvent.input(page.getByRole('textbox'), { target: { value: 'draft' } })
+    page.rerender(view(true))
+    expect(await page.findByRole('button', { name: '刷新页面' })).toBeTruthy()
+    expect(request).not.toHaveBeenCalled()
+  })
+
+  test('an edit inside a route-owned portal arms the manual-only path', async () => {
+    // MUI modals portal their content to document.body, outside this wrapper
+    // in the DOM tree. React capture handlers still see the edit because they
+    // follow the React tree.
+    const request = spyOn(globalThis, 'fetch').mockResolvedValue(new Response(newShell))
+    const Failed = lazyPage(() => Promise.reject(new Error('missing module')))
+    const RoutedModal = () => createPortal(<input aria-label="portaled draft" />, document.body)
+    const view = (failed = false) => (
+      <LanguageProvider>
+        <PageRecovery>
+          <Suspense fallback={null}>{failed ? <Failed /> : <RoutedModal />}</Suspense>
+        </PageRecovery>
+      </LanguageProvider>
+    )
+    const page = render(view())
+    fireEvent.input(page.getByLabelText('portaled draft'), { target: { value: 'draft' } })
     page.rerender(view(true))
     expect(await page.findByRole('button', { name: '刷新页面' })).toBeTruthy()
     expect(request).not.toHaveBeenCalled()

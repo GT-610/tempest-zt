@@ -1,4 +1,4 @@
-import { createContext, lazy, useContext, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
+import { createContext, lazy, useContext, useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import { Alert, Button } from '@mui/material'
 import { useTranslation } from '../i18n'
 
@@ -35,26 +35,16 @@ const AllowReload = createContext(false)
 
 export function PageRecovery({ children }: { children: ReactNode }) {
   const [edited, setEdited] = useState(false)
-  const content = useRef<HTMLDivElement>(null)
 
-  // Only the routed content counts. Listening on the document would let a
-  // theme toggle or a dismissible notice in the drawer disable recovery for
-  // the rest of the visit, and those cannot lose a draft.
-  useEffect(() => {
-    const node = content.current
-    if (!node) return
-    const markEdited = () => setEdited(true)
-    node.addEventListener('input', markEdited, true)
-    node.addEventListener('change', markEdited, true)
-    return () => {
-      node.removeEventListener('input', markEdited, true)
-      node.removeEventListener('change', markEdited, true)
-    }
-  }, [])
+  // Only the routed content counts. React capture handlers follow the React
+  // tree rather than the DOM tree, so edits inside route-owned portals — MUI
+  // modals render under document.body — arm the guard, while a theme toggle
+  // or a dismissible notice in the drawer cannot.
+  const markEdited = () => setEdited((current) => current || true)
 
   return (
     <AllowReload.Provider value={!edited}>
-      <div ref={content}>{children}</div>
+      <div onInputCapture={markEdited} onChangeCapture={markEdited}>{children}</div>
     </AllowReload.Provider>
   )
 }
