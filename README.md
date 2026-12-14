@@ -51,20 +51,23 @@ Prerequisites:
 - A persistent directory for Tempest-ZT data
 - Container runtime such as Docker or Podman
 
-Prepare the ZeroTier controller so Tempest-ZT can access the local controller API. Edit `/var/lib/zerotier-one/local.conf`:
+**Upgrading?** Keep the existing data directory and mounts. An initialized instance does not need setup again.
+
+For a new installation, restrict the ZeroTier controller's management API to the source addresses it actually sees. For example, if Tempest-ZT has a fixed address of `172.30.0.5` on a dedicated container network, merge this setting into `/var/lib/zerotier-one/local.conf`:
 
 ```json
 {
   "settings": {
-    "allowManagementFrom": [
-      "0.0.0.0/0",
-      "::/0"
-    ]
+    "allowManagementFrom": ["127.0.0.1/32", "::1/128", "172.30.0.5/32"]
   }
 }
 ```
 
-Restart the ZeroTier controller after changing `local.conf`.
+Replace the example address with your own, keep any other required management sources, and restart ZeroTier. For dynamic addresses, use the smallest dedicated management subnet. Do not publish the management API to the Internet.
+
+The examples below bind the console to the host loopback for a local [HTTPS reverse proxy](docs/OPERATIONS.md#reverse-proxy). If the proxy runs in a sibling container, put both on the same private network, omit the host port mapping and proxy to `http://tempest-zt:3000`. Configure the trusted proxy address before using HTTPS.
+
+For ordinary management, mount only the existing controller token file, read-only. [Experimental Planet generation](docs/OPERATIONS.md#experimental-surface) also needs access to the public identity and, for persistent signing, a separate writable key directory under the token's parent directory.
 
 Run Tempest-ZT with Docker:
 
@@ -72,8 +75,8 @@ Run Tempest-ZT with Docker:
 docker run -d \
   --name tempest-zt \
   --restart unless-stopped \
-  -p 3000:3000 \
-  -v /var/lib/zerotier-one:/var/lib/zerotier-one \
+  -p 127.0.0.1:3000:3000 \
+  -v /var/lib/zerotier-one/authtoken.secret:/var/lib/zerotier-one/authtoken.secret:ro \
   -v /path/to/tempest-zt-data:/app/data \
   ghcr.io/gt-610/tempest-zt:latest
 ```
@@ -87,9 +90,9 @@ services:
     container_name: tempest-zt
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     volumes:
-      - /var/lib/zerotier-one:/var/lib/zerotier-one
+      - /var/lib/zerotier-one/authtoken.secret:/var/lib/zerotier-one/authtoken.secret:ro
       - /path/to/tempest-zt-data:/app/data
 ```
 
@@ -102,11 +105,11 @@ container output:
 docker logs tempest-zt | grep "Setup token"
 ```
 
-Open `http://<host>:3000` and complete the setup wizard:
+Open your HTTPS console URL (or `http://127.0.0.1:3000` on the host) and complete setup:
 
-1. Enter the setup token printed by the server.
-2. Enter the ZeroTier controller URL.
-3. Enter the token file path.
+1. Enter the setup token from the latest startup, not the ZeroTier token.
+2. Enter the controller URL reachable from the container.
+3. Enter the controller token **file path** inside the container (`/var/lib/zerotier-one/authtoken.secret` in the examples).
 4. Configure the SQLite database path if needed.
 5. Create the initial administrator account.
 

@@ -49,20 +49,23 @@ Tempest-ZT 在更名前的名称是 **Tairitsu**。更名涉及镜像、二进�
 - 一个持久化的 Tempest-ZT 数据目录
 - Docker 或 Podman 等容器运行时
 
-先让 ZeroTier 控制器向 Tempest-ZT 开放本地控制器 API。编辑 `/var/lib/zerotier-one/local.conf`：
+**已有部署升级**：保留原有数据目录和挂载方式，已初始化的实例无需重新设置。
+
+全新安装时，仅允许必要的来源访问 ZeroTier 管理 API。例如，若控制器看到的 Tempest-ZT 来源是专用容器网络中的固定地址 `172.30.0.5`，将以下设置合并到 `/var/lib/zerotier-one/local.conf`：
 
 ```json
 {
   "settings": {
-    "allowManagementFrom": [
-      "0.0.0.0/0",
-      "::/0"
-    ]
+    "allowManagementFrom": ["127.0.0.1/32", "::1/128", "172.30.0.5/32"]
   }
 }
 ```
 
-修改后重启 ZeroTier 控制器。
+请替换示例地址，保留其他必要的管理来源，修改后重启 ZeroTier。地址动态分配时，可使用范围尽可能小的专用管理子网。不要把管理 API 发布到公网。
+
+下方示例将控制台端口绑定到宿主机回环地址，供本机 [HTTPS 反向代理](../docs/OPERATIONS.md#reverse-proxy) 使用。若反代也运行在容器中，将两个容器加入同一私有网络，省略宿主机端口映射，转发到 `http://tempest-zt:3000`。使用 HTTPS 前请配置可信代理地址。
+
+日常管理只需以只读方式挂载已有的控制器令牌文件。[实验性 Planet 功能](../docs/OPERATIONS.md#experimental-surface) 还需要读取公开身份文件；若要持久化签名密钥，请在令牌所在目录下单独挂载可写的密钥子目录。
 
 使用 Docker 运行 Tempest-ZT：
 
@@ -70,8 +73,8 @@ Tempest-ZT 在更名前的名称是 **Tairitsu**。更名涉及镜像、二进�
 docker run -d \
   --name tempest-zt \
   --restart unless-stopped \
-  -p 3000:3000 \
-  -v /var/lib/zerotier-one:/var/lib/zerotier-one \
+  -p 127.0.0.1:3000:3000 \
+  -v /var/lib/zerotier-one/authtoken.secret:/var/lib/zerotier-one/authtoken.secret:ro \
   -v /path/to/tempest-zt-data:/app/data \
   ghcr.io/gt-610/tempest-zt:latest
 ```
@@ -85,18 +88,27 @@ services:
     container_name: tempest-zt
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     volumes:
-      - /var/lib/zerotier-one:/var/lib/zerotier-one
+      - /var/lib/zerotier-one/authtoken.secret:/var/lib/zerotier-one/authtoken.secret:ro
       - /path/to/tempest-zt-data:/app/data
 ```
 
-打开 `http://<host>:3000`，按设置向导完成初始化：
+首次安装时，Tempest-ZT 会在启动输出中打印一次性安装令牌。通过以下命令查看：
 
-1. 填写 ZeroTier 控制器 URL。
-2. 填写 token 文件路径。
-3. 按需设置 SQLite 数据库路径。
-4. 创建初始管理员账户。
+```bash
+docker logs tempest-zt | grep "Setup token"
+```
+
+打开控制台的 HTTPS 地址（在宿主机上也可访问 `http://127.0.0.1:3000`），按向导完成初始化：
+
+1. 输入最近一次启动时打印的安装令牌，不是 ZeroTier 控制器令牌。
+2. 填写容器内可访问的 ZeroTier 控制器 URL。
+3. 填写容器内的控制器令牌**文件路径**（上述示例为 `/var/lib/zerotier-one/authtoken.secret`）。
+4. 按需设置 SQLite 数据库路径。
+5. 创建初始管理员账户。
+
+初始化完成前，每次重启都会生成新的安装令牌。初始化完成后不再签发。
 
 会话保存在 HttpOnly Cookie 中。任何可被可信网络之外访问的部署都应通过 HTTPS 提供服务；在纯 HTTP 下 Cookie 无法携带 `Secure` 标记，且会以明文传输。
 
