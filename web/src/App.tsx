@@ -1,4 +1,5 @@
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
+import { lazyPage } from './components/lazyPage';
 import { Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { Alert, Button, CircularProgress, Box } from '@mui/material';
 import Login from './pages/Login';
@@ -12,12 +13,12 @@ import { useSetupGate, useUnauthorizedRedirect } from './hooks/useAppRuntime';
 import { useTranslation } from './i18n';
 
 const lazyPages = {
-  UserManagement: lazy(() => import('./pages/UserManagement')),
-  Planet: lazy(() => import('./pages/Planet')),
-  ImportNetwork: lazy(() => import('./pages/ImportNetwork')),
-  Dashboard: lazy(() => import('./pages/Dashboard')),
-  Settings: lazy(() => import('./pages/Settings')),
-  NetworkDetail: lazy(() => import('./pages/NetworkDetail')),
+  UserManagement: lazyPage(() => import('./pages/UserManagement')),
+  Planet: lazyPage(() => import('./pages/Planet')),
+  ImportNetwork: lazyPage(() => import('./pages/ImportNetwork')),
+  Dashboard: lazyPage(() => import('./pages/Dashboard')),
+  Settings: lazyPage(() => import('./pages/Settings')),
+  NetworkDetail: lazyPage(() => import('./pages/NetworkDetail')),
 };
 
 // Old shared-network bookmarks still open the unified detail page.
