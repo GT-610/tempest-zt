@@ -61,7 +61,7 @@ Tempest-ZT 以前被称为 **Tairitsu**。镜像目前同时以新旧两个名�
 
 请替换示例地址，保留其他必要的管理来源，修改后重启 ZeroTier。地址动态分配时，可使用范围尽可能小的专用管理子网。**不要把 ZeroTier API 发布到公网**。
 
-下方示例将控制台端口绑定到宿主机回环地址，供本机 [HTTPS 反向代理](#反向代理) 使用。若反代也运行在容器中，将两个容器加入同一私有网络，省略宿主机端口映射，转发到 `http://tempest-zt:3000`。使用 HTTPS 前请配置可信代理地址。
+下方示例将控制台发布到宿主机回环地址，供 [HTTPS 反向代理](#反向代理) 使用；可信代理与请求头配置见该节。
 
 日常管理只需以只读方式挂载控制器的数据目录，Tempest-ZT 只从其中读取 `authtoken.secret`。只读目录还能跟随控制器重写后的令牌，而单文件挂载会一直停在容器创建时看到的那个文件；令牌文件尚不存在时也不会出错。控制器令牌轮换后请重启 Tempest-ZT：运行中的进程持有启动时读取的令牌，重启前会一直用旧令牌发起请求。[实验性 Planet 功能](#实验性-planet-生成) 另需可写的密钥目录：在只读父目录之上再挂载该子目录为可写，并把 `signing_key_path` 指向它。
 
@@ -112,26 +112,70 @@ docker logs tempest-zt | grep "Setup token"
 
 ## 反向代理
 
-转发头仅来自明确列出的代理时才会被信任。默认只信任回环地址，覆盖同一容器内或宿主机回环上的代理；来自其他来源的转发头会被忽略，客户端无法借此冒充他人。
+让控制台只发布在回环地址（`127.0.0.1:3000`），由前面的反向代理终止 HTTPS。代理在宿主机上时转发到 `http://127.0.0.1:3000`，在与 Tempest-ZT 同网络的旁路容器中时转发到 `http://tempest-zt:3000`。只有连接来自受信任的代理时，Tempest-ZT 才会采信转发头中的客户端地址与协议。
 
-若 TLS 在旁路容器或容器网关上终止，需要把该代理加入列表；否则即使用户通过 HTTPS 访问，会话 Cookie 也会失去 `Secure` 标记，且不会发送 HSTS。
+### 可信代理
 
-- `TEMPEST_ZT_TRUSTED_PROXIES` — 以逗号分隔的地址或 CIDR 范围，例如 `172.17.0.1,10.0.0.0/8`。无法解析的条目会被拒绝并记录警告。
-- `TEMPEST_ZT_PROXY_HEADER` — 携带客户端地址的请求头，默认 `X-Forwarded-For`；仅当 nginx 发送 `X-Real-IP` 时才需改为该值。
-- `TEMPEST_ZT_TRUSTED_PROXY_LOOPBACK` — 设为 `false` 可完全停止信任回环代理。
+由回环地址发起的代理连接默认受信任，包括同一容器内的代理，以及 Tempest-ZT 以二进制直接运行在宿主机上时的本机代理。若 Tempest-ZT 运行在容器中，宿主机流量经端口映射后从容器网络的网关进入，因此必须把该网关列入 `TEMPEST_ZT_TRUSTED_PROXIES`：
 
-客户端地址还是限速器的键，并记录在会话上，因此配置错误即使站点表面正常也会出问题：没有列出正在使用的代理时，所有调用方都会被记成代理地址，共享同一份限速额度；代理原样透传调用方的 `X-Forwarded-For` 而不追加时，调用方可以自行选择地址并绕过限速。该请求头必须追加对端地址；nginx 中 `$proxy_add_x_forwarded_for` 会追加，`$http_x_forwarded_for` 不会：
+```bash
+# Docker：容器所在网络的网关（默认网络为 bridge）
+docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}'
+# Podman：容器所在网络的网关（默认网络为 podman）
+podman network inspect podman --format '{{range .Subnets}}{{.Gateway}}{{end}}'
+```
+
+容器使用自定义网络时，替换网络名即可。然后把这个地址传给 Tempest-ZT 并重启：
+
+```yaml
+services:
+  tempest-zt:
+    environment:
+      TEMPEST_ZT_TRUSTED_PROXIES: "172.17.0.1"
+```
+
+用 `docker run` 时加上 `-e TEMPEST_ZT_TRUSTED_PROXIES=172.17.0.1`。多个代理可用逗号分隔，填写地址或 CIDR 范围，例如 `172.17.0.1,10.0.0.0/8`。
+
+若代理运行在旁路容器中，将两个容器放入同一个私有网络并转发到 `http://tempest-zt:3000`，再把 `TEMPEST_ZT_TRUSTED_PROXIES` 设为代理容器在该网络中的地址，或设为一个专供这些容器使用的网络 CIDR。只列出属于该代理的地址或范围：受信任范围内的任何对端都能设置转发头。无法解析的条目会被忽略，并在服务端日志中记录警告。
+
+### 代理请求头
+
+让代理发送协议，并在 `X-Forwarded-For` 中追加调用方地址。一个最小化的 nginx 配置：
 
 ```nginx
-location / {
-    proxy_pass http://127.0.0.1:3000;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
-    proxy_set_header Host $host;
+server {
+    listen 443 ssl;
+    server_name zt.example.com;
+    ssl_certificate     /etc/ssl/zt/fullchain.pem;
+    ssl_certificate_key /etc/ssl/zt/privkey.pem;
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
 }
 ```
 
-不要缓存应用外壳（app shell）：`index.html` 引用了编译进当前二进制的带哈希资源文件名。跨升级保留 HTML 缓存，会让页面向新二进制请求已不存在的文件，结果是服务端健康但控制台空白。进程会为外壳发送 `Cache-Control: no-store` 和 `CDN-Cache-Control: no-store`，但缓存 HTML 的边缘规则会覆盖源站设置。请关闭主机上的 HTML 缓存，并在升级后清除；只有 `/assets/` 带哈希，适合长期缓存。用残留的 `web/dist` 副本而不是把 `/` 代理到进程，也会造成同样的故障。
+请使用 `$proxy_add_x_forwarded_for` 而不是 `$http_x_forwarded_for`：前者会追加对端地址，后者会原样转发调用方提供的值，让调用方自行选择限速键。`X-Forwarded-Proto $scheme` 告诉 Tempest-ZT 浏览器使用的是 HTTPS，进程据此给会话 Cookie 加上 `Secure` 标记并发送 HSTS。
+
+`X-Forwarded-For` 是默认的客户端地址请求头。若代理发送的是 `X-Real-IP`，设置 `TEMPEST_ZT_PROXY_HEADER=X-Real-IP`。若要完全停止信任回环代理，设置 `TEMPEST_ZT_TRUSTED_PROXY_LOOPBACK=false`。修改这些变量后重启 Tempest-ZT。
+
+### 验证
+
+通过代理访问控制台：
+
+```bash
+curl -sI https://zt.example.com/ | grep -i strict-transport-security
+# Strict-Transport-Security: max-age=31536000; includeSubDomains
+```
+
+登录后，会话 Cookie 也带有 `Secure`。如果二者缺失，说明 Tempest-ZT 不信任该代理，或代理没有发送 `X-Forwarded-Proto`。
+
+### 不要缓存应用外壳
+
+控制台的 `index.html` 引用了编译进当前二进制的带哈希资源文件名。跨升级保留 HTML 缓存，会让页面向新二进制请求已不存在的文件，结果是服务端健康但控制台空白。进程会为外壳发送 `Cache-Control: no-store` 和 `CDN-Cache-Control: no-store`，但缓存 HTML 的边缘规则会覆盖源站设置。请关闭主机上的 HTML 缓存，并在升级后清除；只有 `/assets/` 带哈希，适合长期缓存。用残留的 `web/dist` 副本而不是把 `/` 代理到进程，也会造成同样的故障。
 
 ## 从 Tairitsu 升级
 
@@ -149,13 +193,13 @@ location / {
 
 镜像目前同时以新旧两个名称发布，仍拉取 `ghcr.io/gt-610/tairitsu` 的部署会继续收到更新。切换只需修改 `image` 字段。旧名称停止发布后，拉取旧镜像仍然会成功，部署会悄无声息地停留在该名称下的最后一个版本。为避免这种情况，管理员登录时会看到一次性提示，列出两个镜像名称；提示可关闭本次访问或永久关闭，选择保存在浏览器中。
 
-发布镜像为多架构索引，同时覆盖 `linux/amd64` 和 `linux/arm64`。升级后所有人需要重新登录，因为会话 Cookie 已更换名称。`config.json` 中已记录的数据库路径会保留；只有未配置路径时使用的默认文件名发生了变化。
+发布镜像为多架构索引，同时覆盖 `linux/amd64` 和 `linux/arm64`。升级后所有人需要重新登录。`config.json` 中已记录的数据库路径会保留；只有未配置路径时使用的默认文件名发生了变化。
 
 从仍使用 `network_viewers` 的版本升级会自动完成：首次启动时，原有只读共享会被复制为 `network_grants` 中的 `viewer` 授权，随后旧表被删除。现有访问权限保持不变，无需手动操作；服务端日志会记录行数。
 
 ## 实验性 Planet 生成
 
-`Planet` 生成功能可用于受控测试，但仍属**实验性**功能：请将其视为独立测试面，在生产使用前单独验证。
+`Planet` 生成功能可用于受控测试，但仍属**实验性**功能。
 
 签名密钥配置错误时不会报错，只会静默失效：
 
