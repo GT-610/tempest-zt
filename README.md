@@ -4,7 +4,7 @@
 
 Tempest-ZT is a self-hosted web console for a separately installed ZeroTier controller, providing setup, user accounts, network and member management, network settings, and controller network import.
 
-Tempest-ZT was previously called **Tairitsu**. The image is still published under both names, so deployments that still pull the old name keep receiving updates during the transition. The [operations guide](docs/OPERATIONS.md#upgrading-from-tairitsu) lists the old and new names side by side.
+Tempest-ZT was previously called **Tairitsu**. The image is still published under both names, so deployments that still pull the old name keep receiving updates during the transition. [Upgrading from Tairitsu](#upgrading-from-tairitsu) lists the old and new names side by side.
 
 ## Features
 
@@ -63,9 +63,9 @@ For a new installation, restrict the ZeroTier controller's management API to the
 
 Replace the example address with your own, keep any other required management sources, and restart ZeroTier. For dynamic addresses, use the smallest dedicated management subnet. **Do not publish the ZeroTier API to the Internet.**
 
-The examples below bind the console to the host loopback for a local [HTTPS reverse proxy](docs/OPERATIONS.md#reverse-proxy). If the proxy runs in a sibling container, put both on the same private network, omit the host port mapping and proxy to `http://tempest-zt:3000`. Configure the trusted proxy address before using HTTPS.
+The examples below bind the console to the host loopback for a local [HTTPS reverse proxy](#reverse-proxy). If the proxy runs in a sibling container, put both on the same private network, omit the host port mapping and proxy to `http://tempest-zt:3000`. Configure the trusted proxy address before using HTTPS.
 
-For ordinary management, mount the controller's data directory read-only: Tempest-ZT only reads `authtoken.secret` from it. A read-only directory also picks up a token the controller rewrites, which a single-file mount would keep pinned to the file it saw at container creation, and it works when the file does not exist yet. After rotating the controller token, restart Tempest-ZT: the running process keeps the token it read at startup, so requests keep using the old token until it restarts. [Experimental Planet generation](docs/OPERATIONS.md#experimental-surface) additionally needs a writable key directory; mount that subdirectory read-write on top of the read-only parent and keep `signing_key_path` inside it.
+For ordinary management, mount the controller's data directory read-only: Tempest-ZT only reads `authtoken.secret` from it. A read-only directory also picks up a token the controller rewrites, which a single-file mount would keep pinned to the file it saw at container creation, and it works when the file does not exist yet. After rotating the controller token, restart Tempest-ZT: the running process keeps the token it read at startup, so requests keep using the old token until it restarts. [Experimental Planet generation](#experimental-planet-generation) additionally needs a writable key directory; mount that subdirectory read-write on top of the read-only parent and keep `signing_key_path` inside it.
 
 Run Tempest-ZT with Docker:
 
@@ -118,15 +118,118 @@ Sessions are held in an HttpOnly cookie. Serve Tempest-ZT over HTTPS in any
 deployment reachable beyond a trusted network; on plain HTTP the cookie cannot
 carry the `Secure` flag and will also travel unencrypted.
 
-## Documentation
+## Reverse proxy
 
-- [Operations](docs/OPERATIONS.md)
+Forwarding headers are only trusted when they come from an explicitly listed
+proxy. Loopback is trusted by default, which covers a proxy in the same
+container or on the host's loopback; headers from anywhere else are ignored, so
+a client cannot claim another address.
 
-Tempest-ZT serves its web console and its HTTP surface from a single process. The
-frontend and server are version-locked and ship in one binary. To read about
-their internal endpoints, see the
-[internal HTTP reference](docs/api/Tempest-ZT_API_Documentation.md); expect it to
-change in any release.
+List the proxy when TLS terminates in a sibling container or on the container
+gateway. Otherwise the session cookie loses its `Secure` flag and HSTS is not
+sent even though users reach Tempest-ZT over HTTPS.
+
+- `TEMPEST_ZT_TRUSTED_PROXIES` — comma-separated addresses or CIDR ranges, for
+  example `172.17.0.1,10.0.0.0/8`. Unparseable entries are rejected with a
+  warning.
+- `TEMPEST_ZT_PROXY_HEADER` — header carrying the client address. Defaults to
+  `X-Forwarded-For`; set it to `X-Real-IP` only for an nginx that sends that
+  instead.
+- `TEMPEST_ZT_TRUSTED_PROXY_LOOPBACK` — set to `false` to stop trusting loopback
+  proxies entirely.
+
+The client address also keys the rate limiters and is recorded on sessions, so
+a wrong configuration matters even when the site works. If no trusted proxy is
+listed while one is in use, every caller is recorded as the proxy and shares
+its rate-limit budget. If the proxy passes the caller's own `X-Forwarded-For`
+through instead of appending to it, callers can choose their own address and
+bypass the limits. The header must append the peer address; with nginx,
+`$proxy_add_x_forwarded_for` does that and `$http_x_forwarded_for` does not:
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:3000;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header Host $host;
+}
+```
+
+Do not cache the app shell: `index.html` names the hashed assets of the build it
+was compiled into. An HTML cache that survives an upgrade asks the new binary
+for filenames that no longer exist, so the page loads blank while the server is
+healthy. The process sends `Cache-Control: no-store` and
+`CDN-Cache-Control: no-store`, but an edge rule that caches HTML overrides the
+origin. Turn HTML caching off for the host and purge it after an upgrade; only
+`/assets/` is hashed and meant to be cached long term. Serving a leftover copy of
+`web/dist` instead of proxying `/` to the process causes the same failure.
+
+## Upgrading from Tairitsu
+
+A deployment that moves over keeps its data directory, database, configuration
+file, and stored ZeroTier token; only these names changed:
+
+| What | New | Old |
+| --- | --- | --- |
+| Image and container | `ghcr.io/gt-610/tempest-zt` | `ghcr.io/gt-610/tairitsu` |
+| Binary | `tempest-zt` | `tairitsu` |
+| Session cookie | `tempest-zt_session` | `tairitsu_session` |
+| Log file | `logs/tempest-zt.log` | `logs/tairitsu.log` |
+| Default database file | `data/tempest-zt.db` | `data/tairitsu.db` |
+
+Environment variables are the exception: `TEMPEST_ZT_*` takes precedence, and
+old `TAIRITSU_*` names still work. Each fallback is logged once at startup with
+the name to replace, so rename them when convenient.
+
+Both image names are published for now, so a deployment that still pulls
+`ghcr.io/gt-610/tairitsu` keeps receiving releases. Switching is one edit to the
+`image` field. When the old name stops being published, pulling it still
+succeeds, so the deployment silently stays on the last version published under
+that name. To avoid that surprise, the console shows the administrator a
+one-time notice on sign-in naming both images; it can be dismissed for the
+current visit or for good, and that choice is kept in the browser.
+
+Published images are multi-architecture indexes covering `linux/amd64` and
+`linux/arm64`. Everyone signs in again after the upgrade because the session
+cookie is scoped to the new name. A database path already recorded in
+`config.json` is kept; only the default name used when no path is configured
+changed.
+
+Upgrading from a release that used `network_viewers` is automatic: on first
+start, Tempest-ZT copies every legacy read-only share into `network_grants` as a
+`viewer` grant and removes the old table. Access is preserved and no manual step
+is needed; the server log records the row counts.
+
+## Experimental Planet generation
+
+`Planet` generation is available for controlled testing but remains
+**experimental**: treat it as a separate test surface and validate it
+independently before production use.
+
+Getting the signing keys wrong fails silently:
+
+- Each generated planet names a successor key that its own next update must be
+  signed by. The stored key pair advances on every generation: the advertised
+  key becomes the signer and a fresh successor is written. There is nothing to
+  rotate by hand.
+- **Deploy generated planets in generation order.** A generation consumes the
+  signer for the next one even if its output is never deployed. Generating twice
+  and deploying only the second produces a planet signed by a key the currently
+  deployed world does not accept. Generate and deploy one at a time.
+- A generation that returns an error can be retried. A failed attempt leaves the
+  stored pair usable, so the retry still produces an acceptable planet.
+- **A generation whose response is lost or doubtful must not be retried blind.**
+  It may have succeeded and advanced the signer without producing a planet that
+  carries the advertisement. Back up the signing-key directory before each
+  generation — it holds private keys, so restrict access — and restore that
+  pre-generation pair before generating again.
+- Without a signing-key directory, generation uses a throwaway pair and stores
+  no successor, so no later generation can sign an update for that planet. That
+  mode is for a one-shot test world. Set `signing_key_path` and keep the
+  directory to publish updates.
+- Generating keys refuses when a pair already exists. Replacing a stored pair
+  breaks the update chain of planets already deployed from it; remove the two
+  key files deliberately to start a new identity.
 
 ## Development
 
@@ -134,7 +237,7 @@ Prerequisites:
 
 - Go 1.26.12 or later with CGO enabled (1.27.x must be 1.27.4 or later)
 - Node.js 22.12 or later (or Bun 1.5+)
-- A local or Dockerized ZeroTier controller
+- A local or containerized ZeroTier controller
 
 Build frontend and backend for a single-binary release:
 
