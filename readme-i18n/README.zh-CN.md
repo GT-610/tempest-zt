@@ -1,8 +1,8 @@
 # Tempest-ZT
 
-Tempest-ZT 是一个面向独立安装 ZeroTier 控制器的自托管 Web 控制台，提供初始化、用户账户、网络与成员管理、网络设置，以及控制器网络导入等能力。
+面向独立安装 ZeroTier 控制器的自托管 Web 控制台，提供初始化、用户账户、网络与成员管理、网络设置，以及控制器网络导入等能力。
 
-Tempest-ZT 在更名前的名称是 **Tairitsu**。更名涉及镜像、二进制、会话 Cookie、日志文件和默认数据库文件名；已有数据目录、配置文件以及已保存的控制器 token 都可以继续使用。镜像目前同时以新旧两个名称发布，仍拉取旧名称的部署在过渡期内会继续收到更新。[运行维护说明](../docs/OPERATIONS.md#upgrading-from-tairitsu) 列出了新旧名称对照。
+Tempest-ZT 以前被称为 **Tairitsu**。镜像目前同时以新旧两个名称发布，仍拉取旧名称的部署在过渡期内会继续收到更新。[运行维护说明](../docs/OPERATIONS.md#upgrading-from-tairitsu) 列出了新旧名称对照。
 
 ## 功能
 
@@ -14,8 +14,6 @@ Tempest-ZT 在更名前的名称是 **Tairitsu**。更名涉及镜像、二进�
 - 实验性的 `Planet` 生成功能
 
 ## 界面预览
-
-截图来自一次性测试控制器，数据均为演示数据。
 
 <table>
   <tr>
@@ -61,7 +59,7 @@ Tempest-ZT 在更名前的名称是 **Tairitsu**。更名涉及镜像、二进�
 }
 ```
 
-请替换示例地址，保留其他必要的管理来源，修改后重启 ZeroTier。地址动态分配时，可使用范围尽可能小的专用管理子网。不要把管理 API 发布到公网。
+请替换示例地址，保留其他必要的管理来源，修改后重启 ZeroTier。地址动态分配时，可使用范围尽可能小的专用管理子网。**不要把 ZeroTier API 发布到公网**。
 
 下方示例将控制台端口绑定到宿主机回环地址，供本机 [HTTPS 反向代理](../docs/OPERATIONS.md#reverse-proxy) 使用。若反代也运行在容器中，将两个容器加入同一私有网络，省略宿主机端口映射，转发到 `http://tempest-zt:3000`。使用 HTTPS 前请配置可信代理地址。
 
@@ -116,7 +114,7 @@ docker logs tempest-zt | grep "Setup token"
 
 - [运行维护说明](../docs/OPERATIONS.md)
 
-Tempest-ZT 的网页控制台与 HTTP 接口由同一个进程提供。前后端版本锁定、一起打包进同一个二进制，因此二者之间的内部接口不是对外支持的公开 API。如需了解，可阅读[内部 HTTP 参考](../docs/api/Tempest-ZT_API_Documentation.md)，但请预期它在任何版本中发生变化。
+Tempest-ZT 的网页控制台与 HTTP 接口由同一个进程提供。前后端版本锁定、一起打包进同一个二进制，如需了解二者之间的内部接口，可阅读[内部 HTTP 参考](../docs/api/Tempest-ZT_API_Documentation.md)，但请预期它在任何版本中发生变化。
 
 ## 开发
 

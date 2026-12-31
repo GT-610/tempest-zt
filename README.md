@@ -2,9 +2,9 @@
 
 [**简体中文**](readme-i18n/README.zh-CN.md)
 
-Tempest-ZT is a self-hosted web console for a separately installed ZeroTier controller. It provides a web UI for setup, user accounts, network and member management, network settings, and controller network import.
+Tempest-ZT is a self-hosted web console for a separately installed ZeroTier controller, providing setup, user accounts, network and member management, network settings, and controller network import.
 
-Tempest-ZT was released as **Tairitsu** before the project was renamed. The rename covers the image, the binary, the session cookie, the log file, and the default database file name. Existing data directories, configuration files, and stored controller tokens carry over, and the image is still published under the old name as well, so a deployment that pulls it keeps receiving releases until the transition ends. The [operations guide](docs/OPERATIONS.md#upgrading-from-tairitsu) lists the old and new names side by side.
+Tempest-ZT was previously called **Tairitsu**. The image is still published under both names, so deployments that still pull the old name keep receiving updates during the transition. The [operations guide](docs/OPERATIONS.md#upgrading-from-tairitsu) lists the old and new names side by side.
 
 ## Features
 
@@ -16,8 +16,6 @@ Tempest-ZT was released as **Tairitsu** before the project was renamed. The rena
 - Experimental `Planet` generation
 
 ## Screenshots
-
-Screenshots come from a disposable test controller with synthetic demo data.
 
 <table>
   <tr>
@@ -63,7 +61,7 @@ For a new installation, restrict the ZeroTier controller's management API to the
 }
 ```
 
-Replace the example address with your own, keep any other required management sources, and restart ZeroTier. For dynamic addresses, use the smallest dedicated management subnet. Do not publish the management API to the Internet.
+Replace the example address with your own, keep any other required management sources, and restart ZeroTier. For dynamic addresses, use the smallest dedicated management subnet. **Do not publish the ZeroTier API to the Internet.**
 
 The examples below bind the console to the host loopback for a local [HTTPS reverse proxy](docs/OPERATIONS.md#reverse-proxy). If the proxy runs in a sibling container, put both on the same private network, omit the host port mapping and proxy to `http://tempest-zt:3000`. Configure the trusted proxy address before using HTTPS.
 
@@ -125,10 +123,10 @@ carry the `Secure` flag and will also travel unencrypted.
 - [Operations](docs/OPERATIONS.md)
 
 Tempest-ZT serves its web console and its HTTP surface from a single process. The
-frontend and server are version-locked and ship in one binary, so the internal
-endpoints between them are not a supported public API. See the
-[internal HTTP reference](docs/api/Tempest-ZT_API_Documentation.md) if you need to
-read it; expect it to change in any release.
+frontend and server are version-locked and ship in one binary. To read about
+their internal endpoints, see the
+[internal HTTP reference](docs/api/Tempest-ZT_API_Documentation.md); expect it to
+change in any release.
 
 ## Development
 
