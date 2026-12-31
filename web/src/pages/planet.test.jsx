@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, mock, test } from 'bun:test'
+import { afterAll, describe, expect, test, vi } from 'vitest'
 import { render, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { planetAPI } from '../services/api'
@@ -11,7 +11,7 @@ useTestDOM()
 // registration would leak into every later test file in the same process.
 const api = /** @type {any} */ (planetAPI)
 const originalGetIdentity = api.getIdentity
-const getIdentityMock = mock()
+const getIdentityMock = vi.fn()
 
 api.getIdentity = getIdentityMock
 
@@ -49,7 +49,7 @@ describe('Planet page', () => {
     // the guard below only exists to satisfy the type checker.
     /** @type {((value: unknown) => void) | undefined} */
     let resolveIdentity
-    api.getIdentity = mock(
+    api.getIdentity = vi.fn(
       () => new Promise((resolve) => {
         resolveIdentity = (value) => resolve(value)
       }),

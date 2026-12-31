@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, test } from 'vitest'
 import { getUserRoleLabel } from './userPresentation'
 import { formatDisplayableTime, hasDisplayableTime } from './timePresentation'
 

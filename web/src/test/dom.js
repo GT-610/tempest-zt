@@ -2,7 +2,7 @@
 // unified with the DOM lib types this project compiles against.
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import { cleanup } from '@testing-library/react'
-import { afterAll, afterEach, beforeAll } from 'bun:test'
+import { afterAll, afterEach, beforeAll } from 'vitest'
 import { act } from 'react'
 
 /**

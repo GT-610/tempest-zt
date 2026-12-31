@@ -123,15 +123,15 @@ Tempest-ZT 的网页控制台与 HTTP 接口由同一个进程提供。前后端
 前置条件：
 
 - Go 1.26.12 或更高版本（需启用 CGO；1.27.x 须为 1.27.4+）
-- Bun 1.4 或更高版本
+- Node.js 22.12 或更高版本（或 Bun 1.5+）
 - 本地或 Docker 中运行的 ZeroTier 控制器
 
 构建前后端一体的单二进制发布：
 
 ```bash
 cd web
-bun install
-bun run build
+npm ci
+npm run build
 cd ..
 
 # 前端产物会被嵌入二进制，因此必须先构建前端再编译服务端。
@@ -141,6 +141,10 @@ GOCACHE=/tmp/go-build GOMODCACHE=/tmp/go-mod go build -o ./build/tempest-zt ./cm
 
 监听端口固定为 3000，不提供配置项；在容器中，用户实际访问的端口由你自己的映射决定（例如 `-p 8080:3000`）。
 
+Bun 同样可以作为前端工具链：用 `bun install` 代替 `npm ci`，并在脚本前加
+`bun --bun run`（例如 `bun --bun run build`）。依赖锁定以
+`web/package-lock.json` 为准，`bun.lock` 不纳入版本控制。
+
 如需前端热重载，同时运行服务端与 Vite 开发服务器。开发服务器监听 3001，并把 `/api` 代理到 3000 上的服务端：
 
 ```bash
@@ -149,7 +153,7 @@ go run ./cmd/tempest-zt
 
 # 终端 2
 cd web
-bun run dev
+npm run dev
 ```
 
 ## 许可证

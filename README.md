@@ -135,15 +135,15 @@ read it; expect it to change in any release.
 Prerequisites:
 
 - Go 1.26.12 or later with CGO enabled (1.27.x must be 1.27.4 or later)
-- Node.js or Bun latest
+- Node.js 22.12 or later (or Bun 1.5+)
 - A local or Dockerized ZeroTier controller
 
 Build frontend and backend for a single-binary release:
 
 ```bash
 cd web
-bun install
-bun run build
+npm ci
+npm run build
 cd ..
 
 # The frontend bundle is embedded, so build it before the server.
@@ -153,6 +153,11 @@ GOCACHE=/tmp/go-build GOMODCACHE=/tmp/go-mod go build -o ./build/tempest-zt ./cm
 
 The listening port is fixed at 3000 and is not configurable; in a container,
 decide the port users reach with your own mapping (for example `-p 8080:3000`).
+
+Bun is also supported as the frontend toolchain: run `bun install` instead of
+`npm ci`, and prefix the scripts with `bun --bun run` (for example
+`bun --bun run build`). `web/package-lock.json` is the canonical lockfile;
+`bun.lock` is not committed.
 
 For frontend development with hot reload, run the server and the Vite dev
 server together. The dev server listens on 3001 and proxies `/api` to the
@@ -164,7 +169,7 @@ go run ./cmd/tempest-zt
 
 # terminal 2
 cd web
-bun run dev
+npm run dev
 ```
 
 ## License
