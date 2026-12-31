@@ -12,6 +12,22 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# The image was pushed by digest moments before this job runs. GHCR can briefly
+# answer a new manifest or its children with "manifest unknown" while the push
+# propagates, so retry the pull before treating it as a failure.
+for attempt in $(seq 1 18); do
+  if docker pull "$image" >/dev/null 2>&1; then
+    break
+  fi
+  if [[ $attempt -eq 18 ]]; then
+    echo "image $image did not become pullable in time" >&2
+    docker pull "$image" >&2 || true
+    exit 1
+  fi
+  echo "image is not pullable yet (attempt $attempt/18), retrying" >&2
+  sleep 5
+done
+
 check_console() {
   local initialized=$1
   docker exec "$app" sh -ec '
