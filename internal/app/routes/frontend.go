@@ -123,6 +123,6 @@ const frontendNotBuiltPage = `<!doctype html>
 <body style="margin: 40px; font-family: sans-serif; color: #333">
 <h1>Tempest-ZT</h1>
 <p>The frontend bundle was not built into this binary.</p>
-<p>Run <code>bun run build</code> in <code>web/</code>, then rebuild the server.</p>
+<p>Run <code>npm ci &amp;&amp; npm run build</code> (or <code>bun install &amp;&amp; bun run build</code>) in <code>web/</code>, then rebuild the server.</p>
 </body>
 </html>`

@@ -119,13 +119,13 @@ docker logs tempest-zt | grep "Setup token"
 由回环地址发起的代理连接默认受信任，包括同一容器内的代理，以及 Tempest-ZT 以二进制直接运行在宿主机上时的本机代理。若 Tempest-ZT 运行在容器中，宿主机流量经端口映射后从容器网络的网关进入，因此必须把该网关列入 `TEMPEST_ZT_TRUSTED_PROXIES`：
 
 ```bash
-# Docker：tempest-zt 容器所在网络的网关
-docker inspect tempest-zt --format '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}'
-# Podman：tempest-zt 容器所在网络的网关
-podman inspect tempest-zt --format '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}'
+# Docker：逐行列出容器接入的每个网络
+docker inspect tempest-zt --format '{{range $name, $net := .NetworkSettings.Networks}}{{$name}}={{$net.Gateway}}{{"\n"}}{{end}}'
+# Podman：逐行列出容器接入的每个网络
+podman inspect tempest-zt --format '{{range $name, $net := .NetworkSettings.Networks}}{{$name}}={{$net.Gateway}}{{"\n"}}{{end}}'
 ```
 
-如修改过容器名，把 `tempest-zt` 换成实际名称。然后把这个地址传给 Tempest-ZT 并重启：
+如修改过容器名，把 `tempest-zt` 换成实际名称。每行格式为 `<网络名>=<网关>`；请选用承载代理连接的那个网络的网关。下文只有单个网络的 Compose 示例只会输出一行。若容器接入多个网络，请挑出与代理共享的那个网络的网关，并只把该网关填进 `TEMPEST_ZT_TRUSTED_PROXIES`。然后把这个地址传给 Tempest-ZT 并重启：
 
 ```yaml
 services:

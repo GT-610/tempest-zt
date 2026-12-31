@@ -135,14 +135,18 @@ traffic from the container network's gateway, so that gateway must be listed in
 `TEMPEST_ZT_TRUSTED_PROXIES`:
 
 ```bash
-# Docker: gateway of the tempest-zt container's network
-docker inspect tempest-zt --format '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}'
-# Podman: gateway of the tempest-zt container's network
-podman inspect tempest-zt --format '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}'
+# Docker: one line per network attached to the container
+docker inspect tempest-zt --format '{{range $name, $net := .NetworkSettings.Networks}}{{$name}}={{$net.Gateway}}{{"\n"}}{{end}}'
+# Podman: one line per network attached to the container
+podman inspect tempest-zt --format '{{range $name, $net := .NetworkSettings.Networks}}{{$name}}={{$net.Gateway}}{{"\n"}}{{end}}'
 ```
 
-Replace `tempest-zt` with the container name if you changed it. Then pass the
-address to Tempest-ZT and restart it:
+Replace `tempest-zt` with the container name if you changed it. Each line has the
+form `<network>=<gateway>`; use the gateway of the network that carries the
+proxy connection. The single-network Compose example below prints one line. If
+the container is attached to several networks, pick the gateway of the network
+shared with the proxy and list only that gateway in
+`TEMPEST_ZT_TRUSTED_PROXIES`. Then pass the address to Tempest-ZT and restart it:
 
 ```yaml
 services:
