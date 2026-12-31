@@ -119,22 +119,22 @@ docker logs tempest-zt | grep "Setup token"
 由回环地址发起的代理连接默认受信任，包括同一容器内的代理，以及 Tempest-ZT 以二进制直接运行在宿主机上时的本机代理。若 Tempest-ZT 运行在容器中，宿主机流量经端口映射后从容器网络的网关进入，因此必须把该网关列入 `TEMPEST_ZT_TRUSTED_PROXIES`：
 
 ```bash
-# Docker：容器所在网络的网关（默认网络为 bridge）
-docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}'
-# Podman：容器所在网络的网关（默认网络为 podman）
-podman network inspect podman --format '{{range .Subnets}}{{.Gateway}}{{end}}'
+# Docker：tempest-zt 容器所在网络的网关
+docker inspect tempest-zt --format '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}'
+# Podman：tempest-zt 容器所在网络的网关
+podman inspect tempest-zt --format '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}'
 ```
 
-容器使用自定义网络时，替换网络名即可。然后把这个地址传给 Tempest-ZT 并重启：
+如修改过容器名，把 `tempest-zt` 换成实际名称。然后把这个地址传给 Tempest-ZT 并重启：
 
 ```yaml
 services:
   tempest-zt:
     environment:
-      TEMPEST_ZT_TRUSTED_PROXIES: "172.17.0.1"
+      TEMPEST_ZT_TRUSTED_PROXIES: "<gateway>"
 ```
 
-用 `docker run` 时加上 `-e TEMPEST_ZT_TRUSTED_PROXIES=172.17.0.1`。多个代理可用逗号分隔，填写地址或 CIDR 范围，例如 `172.17.0.1,10.0.0.0/8`。
+把 `<gateway>` 换成上方命令输出的地址。用 `docker run` 时以 `-e TEMPEST_ZT_TRUSTED_PROXIES="<gateway>"` 传入同一个值。多个代理可用逗号分隔，填写地址或 CIDR 范围，例如 `172.17.0.1,10.0.0.0/8`。
 
 若代理运行在旁路容器中，将两个容器放入同一个私有网络并转发到 `http://tempest-zt:3000`，再把 `TEMPEST_ZT_TRUSTED_PROXIES` 设为代理容器在该网络中的地址，或设为一个专供这些容器使用的网络 CIDR。只列出属于该代理的地址或范围：受信任范围内的任何对端都能设置转发头。无法解析的条目会被忽略，并在服务端日志中记录警告。
 
@@ -215,7 +215,7 @@ curl -sI https://zt.example.com/ | grep -i strict-transport-security
 前置条件：
 
 - Go 1.26.12 或更高版本（需启用 CGO；1.27.x 须为 1.27.4+）
-- Node.js 22.12 或更高版本（或 Bun 1.5+）
+- Node.js 22.18+（22.x 系列）、24.x 或 26.x+（或 Bun 1.5+）
 - 本地或容器中运行的 ZeroTier 控制器
 
 构建前后端一体的单二进制发布：

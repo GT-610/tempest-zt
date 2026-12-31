@@ -135,24 +135,25 @@ traffic from the container network's gateway, so that gateway must be listed in
 `TEMPEST_ZT_TRUSTED_PROXIES`:
 
 ```bash
-# Docker: gateway of the container's network (bridge is the default)
-docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}'
-# Podman: gateway of the container's network (podman is the default)
-podman network inspect podman --format '{{range .Subnets}}{{.Gateway}}{{end}}'
+# Docker: gateway of the tempest-zt container's network
+docker inspect tempest-zt --format '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}'
+# Podman: gateway of the tempest-zt container's network
+podman inspect tempest-zt --format '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}'
 ```
 
-Replace the network name if the container uses a custom network. Then pass the
+Replace `tempest-zt` with the container name if you changed it. Then pass the
 address to Tempest-ZT and restart it:
 
 ```yaml
 services:
   tempest-zt:
     environment:
-      TEMPEST_ZT_TRUSTED_PROXIES: "172.17.0.1"
+      TEMPEST_ZT_TRUSTED_PROXIES: "<gateway>"
 ```
 
-With `docker run`, use `-e TEMPEST_ZT_TRUSTED_PROXIES=172.17.0.1`. Several
-proxies can be given comma-separated as addresses or CIDR ranges, for example
+Replace `<gateway>` with the address printed above. With `docker run`, pass the
+same value with `-e TEMPEST_ZT_TRUSTED_PROXIES="<gateway>"`. Several proxies can
+be given comma-separated as addresses or CIDR ranges, for example
 `172.17.0.1,10.0.0.0/8`.
 
 For a proxy in a sibling container, put both containers on one private network,
@@ -289,7 +290,7 @@ Getting the signing keys wrong fails silently:
 Prerequisites:
 
 - Go 1.26.12 or later with CGO enabled (1.27.x must be 1.27.4 or later)
-- Node.js 22.12 or later (or Bun 1.5+)
+- Node.js 22.18+ on the 22.x line, 24.x, or 26.x+ (or Bun 1.5+)
 - A local or containerized ZeroTier controller
 
 Build frontend and backend for a single-binary release:
