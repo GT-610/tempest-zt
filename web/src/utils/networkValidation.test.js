@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, test } from 'vitest'
 import { getIPv4PoolOverlapIssues, getIPv6PoolOverlapIssues } from './networkValidation'
 
 describe('networkValidation overlap checks', () => {

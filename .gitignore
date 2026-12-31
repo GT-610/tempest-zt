@@ -61,6 +61,9 @@ web/.vite/
 # npm缓存
 .npm
 
+# Bun 锁文件不入库：依赖锁定以 web/package-lock.json 为准
+web/bun.lock
+
 # Yarn缓存
 .yarn/*
 !.yarn/patches

@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, test } from 'vitest'
 import { getRegistrationClosedMessage, isPublicRegistrationEnabled } from './publicRegistration'
 
 describe('publicRegistration utils', () => {

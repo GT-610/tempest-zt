@@ -19,7 +19,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v6.0.1
         with:
-          # Neither job runs an authenticated Git operation, so the token is not
+          # None of these jobs run an authenticated Git operation, so the token is not
           # left behind in the checkout's Git config.
           persist-credentials: false
 
@@ -67,28 +67,30 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v6.0.1
         with:
-          # Neither job runs an authenticated Git operation, so the token is not
+          # None of these jobs run an authenticated Git operation, so the token is not
           # left behind in the checkout's Git config.
           persist-credentials: false
 
-      - name: Set up Bun
-        uses: oven-sh/setup-bun@v2.2.0
+      - name: Set up Node
+        uses: actions/setup-node@v7.2.0
         with:
-          bun-version: 1.4.3
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
 
       - name: Install dependencies
-        run: bun install --frozen-lockfile
+        run: npm ci
 
       - name: Lint
-        run: bun run lint
+        run: npm run lint
 
       - name: Test
-        run: bun test
+        run: npm test
 
       # Building here proves the bundle still compiles, which is what the release
       # image embeds. Without it a release can ship the build-instructions page.
       - name: Build
-        run: bun run build
+        run: npm run build
 
       # The backend job has only the placeholder. Compile these tests after
       # Vite so go:embed sees this commit's actual HTML and hashed assets.
@@ -105,3 +107,39 @@ jobs:
         run: |
           test -s web/dist/index.html
           go test -count=1 -v ./tests/app/routes
+
+  # The npm lockfile is canonical, but the frontend must stay runnable on Bun as
+  # well. Run the same scripts with Bun's runtime so a Bun-only API or assumption
+  # cannot creep back into the toolchain.
+  frontend-bun:
+    name: Frontend (Bun runtime)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6.0.1
+        with:
+          # None of these jobs run an authenticated Git operation, so the token is not
+          # left behind in the checkout's Git config.
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2.2.0
+        with:
+          bun-version: 1.5.0
+
+      # bun.lock is intentionally not committed; Bun resolves the canonical npm
+      # lockfile into a local lockfile.
+      - name: Install dependencies
+        run: bun install
+
+      - name: Lint
+        run: bun --bun run lint
+
+      - name: Test
+        run: bun --bun run test
+
+      - name: Build
+        run: bun --bun run build

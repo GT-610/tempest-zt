@@ -1,9 +1,9 @@
-FROM oven/bun:1.4.3-alpine AS frontend-builder
+FROM node:24-alpine AS frontend-builder
 WORKDIR /app/web
-COPY web/package.json web/bun.lock ./
-RUN bun install --frozen-lockfile
+COPY web/package.json web/package-lock.json ./
+RUN npm ci --no-audit --no-fund
 COPY web/ ./
-RUN bun run build
+RUN npm run build
 
 FROM golang:1.26.12-alpine AS backend-builder
 WORKDIR /app

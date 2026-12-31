@@ -2,23 +2,6 @@ import js from '@eslint/js';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
-// Bun injects the test globals rather than requiring an import, so they have to
-// be declared for `no-undef`. Without this block the test files would fall
-// outside every config and ESLint would skip them instead of checking them.
-const bunTestGlobals = {
-  describe: 'readonly',
-  test: 'readonly',
-  it: 'readonly',
-  expect: 'readonly',
-  mock: 'readonly',
-  spyOn: 'readonly',
-  jest: 'readonly',
-  beforeAll: 'readonly',
-  beforeEach: 'readonly',
-  afterAll: 'readonly',
-  afterEach: 'readonly',
-};
-
 export default tseslint.config(
   {
     ignores: ['dist/**', 'node_modules/**'],
@@ -54,15 +37,6 @@ export default tseslint.config(
     },
     rules: {
       'no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
-    },
-  },
-  {
-    files: ['src/**/*.test.{js,jsx}'],
-    languageOptions: {
-      globals: {
-        ...globals.browser,
-        ...bunTestGlobals,
-      },
     },
   },
   {

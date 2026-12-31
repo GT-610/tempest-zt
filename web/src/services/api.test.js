@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, test } from 'vitest'
 import api, { setSetupToken } from './api'
 
 // The setup endpoints are closed to callers that cannot present the token the

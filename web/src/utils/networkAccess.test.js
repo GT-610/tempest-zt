@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, test } from 'vitest'
 import { assignableNetworkRoles, networkRoleColor, networkRoleLabel } from './networkAccess'
 
 describe('network access presentation', () => {

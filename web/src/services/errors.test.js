@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test'
+import { expect, test } from 'vitest'
 import { getErrorMessage } from './errors'
 
 test('displays the original setup detail returned by the server', () => {
